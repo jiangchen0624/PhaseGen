@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Evaluate a trained checkpoint on both PPMC and PhaSePred test sets.
 
-Usage: python scripts/eval_checkpoint_cross.py --checkpoint checkpoints/combined_erm_seed42/best_model.pt
+Usage: python scripts/evaluate.py --checkpoint checkpoints/combined_erm_seed42/best_model.pt
 """
 import os, sys, json, argparse
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -15,12 +15,19 @@ from sklearn.metrics import (roc_auc_score, average_precision_score,
                               f1_score, matthews_corrcoef)
 
 from src.data.embedding_dataset import EmbeddingDataset, embedding_collate_fn
-from scripts.train_fast import LightweightModel
+from scripts.train import LightweightModel
 
-BASE = "D:/Users/朱江龙/phasegen"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
-def evaluate_checkpoint(checkpoint_path, device="cuda"):
+def _first_existing(*paths):
+    for p in paths:
+        if os.path.exists(p):
+            return p
+    return paths[0]
+
+
+def evaluate_checkpoint(checkpoint_path, device="cuda", data_root=ROOT):
     ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
     ckpt_args = ckpt.get("args", {})
     print(f"Checkpoint: {checkpoint_path}")
@@ -50,16 +57,20 @@ def evaluate_checkpoint(checkpoint_path, device="cuda"):
 
     results = {}
 
-    # Evaluate on PPMC test
+    # Evaluate on PPMC test and PhaSePred test
     for name, emb_dir, label_csv, split_file, seq_feat_dir in [
-        ("PPMC_test", f"{BASE}/data/llps-benchmark/prott5_embeddings",
-         f"{BASE}/data/llps-benchmark/labels.csv",
-         f"{BASE}/data/llps-benchmark/splits/test.txt",
-         f"{BASE}/data/llps-benchmark/seq_features"),
-        ("PhaSePred_test", f"{BASE}/data/phasepred_benchmark/prott5_embeddings",
-         f"{BASE}/data/phasepred_benchmark/test_labels.csv",
-         f"{BASE}/data/phasepred_benchmark/test.txt",
-         f"{BASE}/data/phasepred_benchmark/seq_features"),
+        ("PPMC_test", _first_existing(f"{data_root}/data/llps-benchmark/prott5_embeddings",
+                                      f"{data_root}/data/prott5_embeddings"),
+         _first_existing(f"{data_root}/data/llps-benchmark/labels_official.csv",
+                         f"{data_root}/data/processed/labels.csv"),
+         _first_existing(f"{data_root}/data/llps-benchmark/splits/test.txt",
+                         f"{data_root}/data/splits/test.txt"),
+         _first_existing(f"{data_root}/data/llps-benchmark/seq_features",
+                         f"{data_root}/data/processed/seq_features")),
+        ("PhaSePred_test", f"{data_root}/data/phasepred_benchmark/prott5_embeddings",
+         f"{data_root}/data/phasepred_benchmark/test_labels.csv",
+         f"{data_root}/data/phasepred_benchmark/test.txt",
+         f"{data_root}/data/phasepred_benchmark/seq_features"),
     ]:
         if not os.path.exists(emb_dir) or not os.path.exists(label_csv):
             print(f"  Skipping {name} — data not found")
@@ -67,7 +78,8 @@ def evaluate_checkpoint(checkpoint_path, device="cuda"):
 
         dataset = EmbeddingDataset(
             embedding_dir=emb_dir, label_csv=label_csv,
-            split_file=split_file, seq_feat_dir=seq_feat_dir,
+            split_file=split_file,
+            seq_feat_dir=seq_feat_dir if os.path.exists(seq_feat_dir) else None,
         )
         loader = DataLoader(dataset, batch_size=64, shuffle=False,
                           collate_fn=embedding_collate_fn, num_workers=0)
@@ -122,24 +134,26 @@ def main():
     parser.add_argument("--checkpoint", type=str,
                        default="checkpoints/combined_erm_seed42/best_model.pt")
     parser.add_argument("--device", type=str, default="cuda")
+    parser.add_argument("--data-root", type=str, default=ROOT)
     args = parser.parse_args()
 
-    results = evaluate_checkpoint(args.checkpoint, args.device)
+    results = evaluate_checkpoint(args.checkpoint, args.device, args.data_root)
 
     # Save
     out_dir = os.path.dirname(args.checkpoint)
+    os.makedirs(out_dir, exist_ok=True)
     with open(f"{out_dir}/cross_eval_results.json", "w") as f:
         json.dump(results, f, indent=2)
 
-    # Print comparison
+    # Print comparison against the reported full-test-set reference (PPMC-only, 3-seed)
     print("\n" + "=" * 60)
-    print("COMPARISON: PPMC-trained vs Combined-ERM")
+    print("COMPARISON (full test sets; paper Table S10 sensitivity values)")
     print("=" * 60)
     print(f"{'Model':<20} {'PPMC AUROC':>12} {'PhaSePred AUROC':>16}")
     print("-" * 50)
-    print(f"{'PPMC-only':<20} {0.966:>12.4f} {0.645:>16.4f}")
+    print(f"{'PPMC-only':<20} {0.930:>12.4f} {0.799:>16.4f}")
     if "PPMC_test" in results and "PhaSePred_test" in results:
-        print(f"{'Combined-ERM (new)':<20} {results['PPMC_test']['auroc']:>12.4f} {results['PhaSePred_test']['auroc']:>16.4f}")
+        print(f"{'This checkpoint':<20} {results['PPMC_test']['auroc']:>12.4f} {results['PhaSePred_test']['auroc']:>16.4f}")
 
 
 if __name__ == "__main__":
