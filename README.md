@@ -118,21 +118,18 @@ Download PhaSePred from [Chen et al. (2022)](https://github.com/chenzhongxiang/P
 ```bash
 # PPMC proteins (2,868 proteins, ~2 hours on RTX 4060)
 python scripts/extract_prott5.py \
-    --fasta data/llps-benchmark/sequences.fasta \
-    --labels data/llps-benchmark/labels_official.csv \
-    --output_dir data/llps-benchmark/prott5_embeddings
+    --fasta-file data/llps-benchmark/sequences.fasta \
+    --output-dir data/llps-benchmark/prott5_embeddings
 
 # PhaSePred training proteins (~3,342 proteins)
 python scripts/extract_prott5.py \
-    --fasta data/phasepred_benchmark/train_sequences.fasta \
-    --labels data/phasepred_benchmark/train_labels.csv \
-    --output_dir data/phasepred_benchmark/prott5_train_embeddings
+    --fasta-file data/phasepred_benchmark/train_sequences.fasta \
+    --output-dir data/phasepred_benchmark/prott5_train_embeddings
 
 # PhaSePred test proteins (~12,301 proteins)
 python scripts/extract_prott5.py \
-    --fasta data/phasepred_benchmark/test_sequences.fasta \
-    --labels data/phasepred_benchmark/test_labels.csv \
-    --output_dir data/phasepred_benchmark/prott5_test_embeddings
+    --fasta-file data/phasepred_benchmark/test_sequences.fasta \
+    --output-dir data/phasepred_benchmark/prott5_test_embeddings
 ```
 
 #### 5. Compute biophysical features
@@ -140,13 +137,13 @@ python scripts/extract_prott5.py \
 ```bash
 python scripts/precompute_seq_features.py \
     --fasta data/llps-benchmark/sequences.fasta \
-    --output_dir data/llps-benchmark/seq_features \
-    --split_dir data/llps-benchmark/splits
+    --out-dir data/llps-benchmark/seq_features \
+    --split-dir data/llps-benchmark/splits
 
 python scripts/precompute_seq_features.py \
     --fasta data/phasepred_benchmark/test_sequences.fasta \
-    --output_dir data/phasepred_benchmark/seq_features \
-    --split_dir data/phasepred_benchmark/splits
+    --out-dir data/phasepred_benchmark/seq_features \
+    --split-dir data/phasepred_benchmark/splits
 ```
 
 #### 6. Splits
@@ -240,7 +237,7 @@ Ensemble predictions are obtained by averaging the predicted probabilities of th
 
 **Overlap-excluded evaluation (primary).** For every model family, all test proteins whose identifier or exact sequence occurs in the merged training or validation split of the combined pool are removed. PPMC test: 18 distinct proteins removed (14 identifier and 14 exact-sequence matches to training, 4 and 4 to validation; 16 PS-positive, 2 non-PS) → 270 proteins (46 PS-positive, 17.0%). PhaSePred test: 209 distinct proteins removed (158 identifier and 165 exact-sequence matches to training, 37 and 43 to validation; 84 PS-positive, 125 non-PS) → 12,069 evaluable proteins (152 PS-positive, 1.26%). Full-test-set results are retained as a sensitivity analysis (Supplementary Table S10). A random-removal control (1,000 resamples matched on filtered positive/negative counts) shows that the AUPRC reduction reflects both the prevalence change and the removal of easy duplicated positives, and cannot be attributed to training-set overlap alone.
 
-**Additional analyses reported in the paper.** Prevalence-matched evaluation on PhaSePred (26.3% positive: 236 positives + 663 sampled negatives, 1,000 resamples; no-skill AUPRC 0.263); embedding-distance vs. error analysis; homology-reduced evaluation (224 PhaSePred test proteins are exact sequence duplicates of training proteins, 180 matching PPMC training, and 606 share ≥40% identity at ≥80% coverage; removing them lowers PPMC-only zero-shot AUROC from 0.799 to 0.741); subtype sensitivity analysis (PS / PS-Part / PS-Self).
+**Additional analyses reported in the paper.** Prevalence-matched evaluation on PhaSePred (26.3% positive: 236 positives + 663 sampled negatives, 1,000 resamples; no-skill AUPRC 0.263); embedding-distance vs. error analysis; homology-reduced evaluation (224 PhaSePred test proteins have exact sequence duplicates in PPMC, 180 of them in the PPMC training set, and 606 share ≥40% identity at ≥80% coverage with a PPMC training protein; removing them lowers PPMC-only zero-shot AUROC from 0.799 to 0.741); subtype sensitivity analysis (PS / PS-Part / PS-Self).
 
 ## Prepare Your Own Dataset
 
